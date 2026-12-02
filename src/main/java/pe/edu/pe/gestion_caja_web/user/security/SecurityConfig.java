@@ -74,9 +74,15 @@ public class SecurityConfig {
                     .hasAnyRole("MANAGER", "ADMIN")
 
                 // Usuarios: el listado y el cambio de rol son exclusivos del administrador.
-                .requestMatchers("/api/users", "/api/users/*/role")
+                .requestMatchers("/api/users/me", "/api/users/me/**").authenticated()
+                .requestMatchers("/api/users", "/api/users/*/role", "/api/users/*/unlock")
                     .hasRole("ADMIN")
-                .requestMatchers("/api/users/me").authenticated()
+
+                // Historial: el de un producto lo ve el personal; el completo, solo ADMIN.
+                .requestMatchers(HttpMethod.GET, "/api/audit/products/*")
+                    .hasAnyRole("MANAGER", "ADMIN")
+                .requestMatchers("/api/audit", "/api/audit/**")
+                    .hasRole("ADMIN")
 
                 // Caja: gerente o administrador.
                 .requestMatchers("/api/sales/**")

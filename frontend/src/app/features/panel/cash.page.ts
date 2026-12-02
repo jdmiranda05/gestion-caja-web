@@ -8,6 +8,7 @@ import { Product, Receipt, Sale } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { FieldError } from '../../shared/field-error';
 import { applyServerErrors, integer, touchAll } from '../../shared/forms';
+import { downloadCsv, today } from '../../shared/csv';
 import { Icon } from '../../shared/icon';
 import { Modal } from '../../shared/overlays';
 import { Pager, pageOf } from '../../shared/pager';
@@ -32,9 +33,10 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/states';
         <form class="card register" [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <header class="card-header"><div><h2>Nueva venta</h2><p>Producto, cantidad y cliente opcional.</p></div></header>
           <div class="card-body stack">
+            <p class="form-legend"><span class="req" aria-hidden="true">*</span> Campos obligatorios</p>
             <div class="field">
-              <label for="productId">Producto</label>
-              <select id="productId" class="select" formControlName="productId">
+              <label for="productId">Producto <span class="req" aria-hidden="true">*</span></label>
+              <select id="productId" aria-required="true" class="select" formControlName="productId">
                 <option [ngValue]="null" disabled>{{ loading() ? 'Cargando productos…' : 'Selecciona un producto' }}</option>
                 @for (product of products(); track product.id) {
                   <option [ngValue]="product.id" [disabled]="product.stock === 0">
@@ -46,10 +48,10 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/states';
             </div>
 
             <div class="field">
-              <label for="quantity">Cantidad</label>
+              <label for="quantity">Cantidad <span class="req" aria-hidden="true">*</span></label>
               <div class="qty">
                 <button type="button" class="btn btn-icon" (click)="step(-1)" aria-label="Restar uno"><app-icon name="minus" /></button>
-                <input id="quantity" class="input num" type="number" min="1" step="1" formControlName="quantity" />
+                <input id="quantity" aria-required="true" class="input num" type="number" min="1" step="1" formControlName="quantity" />
                 <button type="button" class="btn btn-icon" (click)="step(1)" aria-label="Sumar uno"><app-icon name="plus" /></button>
               </div>
               @if (selected(); as product) { <span class="hint">Disponible: {{ product.stock }} unidades</span> }
@@ -81,7 +83,10 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/states';
         <section class="card">
           <header class="card-header">
             <div><h2>Ventas recientes</h2><p>Las 20 últimas operaciones</p></div>
-            <button class="btn btn-ghost btn-sm" (click)="load()" aria-label="Actualizar"><app-icon name="refresh" /></button>
+            <div class="row">
+              <button class="btn btn-ghost btn-sm" (click)="exportCsv()" [disabled]="sales().length === 0"><app-icon name="receipt" />Exportar</button>
+              <button class="btn btn-ghost btn-sm btn-icon" (click)="load()" aria-label="Actualizar" title="Actualizar"><app-icon name="refresh" /></button>
+            </div>
           </header>
           @if (loading()) {
             <app-skeleton-rows [rows]="6" [cols]="4" />
@@ -269,6 +274,13 @@ export class CashPage {
         this.toast.error('No se pudo obtener la boleta', toApiError(err).message);
       },
     });
+  }
+
+  protected exportCsv(): void {
+    downloadCsv(`ventas-${today()}.csv`, ['Boleta', 'Fecha', 'Producto', 'Cantidad', 'Precio unitario (S/)', 'Total (S/)', 'Cliente'],
+      this.sales().map((s) => [`B001-${this.pad(s.id)}`, new Date(s.soldAt).toLocaleString('es-PE'), s.productName, s.quantity,
+        Number(s.unitPrice).toFixed(2), Number(s.total).toFixed(2), s.customerName ?? '']));
+    this.toast.ok('Ventas exportadas', `${this.sales().length} ventas`);
   }
 
   protected print(): void {

@@ -41,10 +41,6 @@ interface NavItem {
               }
             </div>
           }
-          <div class="group">
-            <span class="group-title">Tienda</span>
-            <a routerLink="/" (click)="drawer.set(false)"><app-icon name="store" [size]="17" /><span>Ver catálogo</span></a>
-          </div>
         </nav>
 
         <div class="side-foot">
@@ -119,12 +115,18 @@ export class PanelShell {
   protected readonly drawer = signal(false);
 
   private readonly items: { title: string; items: NavItem[] }[] = [
+    {
+      title: 'Datos',
+      items: [
+        { path: '/panel/productos', label: 'Productos', icon: 'box' },
+        { path: '/', label: 'Catálogo de la tienda', icon: 'store', exact: true },
+      ],
+    },
     { title: 'General', items: [{ path: '/panel', label: 'Resumen', icon: 'chart', exact: true }] },
     {
       title: 'Operación',
       items: [
         { path: '/panel/caja', label: 'Caja', icon: 'cash' },
-        { path: '/panel/productos', label: 'Productos', icon: 'box' },
         { path: '/panel/reclamos', label: 'Reclamos', icon: 'message' },
       ],
     },
@@ -133,8 +135,10 @@ export class PanelShell {
       items: [
         { path: '/panel/solicitudes', label: 'Solicitudes', icon: 'shield' },
         { path: '/panel/usuarios', label: 'Usuarios y roles', icon: 'users', adminOnly: true },
+        { path: '/panel/historial', label: 'Historial de cambios', icon: 'clock', adminOnly: true },
       ],
     },
+    { title: 'Cuenta', items: [{ path: '/panel/cuenta', label: 'Mi cuenta', icon: 'lock' }] },
   ];
 
   protected readonly groups = computed(() =>
@@ -155,7 +159,7 @@ export class PanelShell {
   protected readonly title = computed(() => {
     const url = this.url();
     const all = this.items.flatMap((group) => group.items);
-    const match = [...all].sort((a, b) => b.path.length - a.path.length).find((item) => url.startsWith(item.path));
+    const match = [...all].filter((item) => item.path !== '/').sort((a, b) => b.path.length - a.path.length).find((item) => url.startsWith(item.path));
     return match?.label ?? 'Panel';
   });
 

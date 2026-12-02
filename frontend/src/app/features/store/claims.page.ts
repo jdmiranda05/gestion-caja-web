@@ -75,9 +75,10 @@ const REASONS = ['Producto vencido', 'Producto dañado', 'Cantidad incorrecta', 
             </app-empty-state>
           } @else {
             <form class="card-body stack" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+              <p class="form-legend"><span class="req" aria-hidden="true">*</span> Campos obligatorios</p>
               <div class="field">
-                <label for="orderId">Pedido</label>
-                <select id="orderId" class="select" formControlName="orderId" (change)="form.controls.orderItemId.reset(null)">
+                <label for="orderId">Pedido <span class="req" aria-hidden="true">*</span></label>
+                <select id="orderId" aria-required="true" class="select" formControlName="orderId" (change)="form.controls.orderItemId.reset(null)">
                   <option [ngValue]="null" disabled>Selecciona un pedido</option>
                   @for (order of orders(); track order.id) {
                     <option [ngValue]="order.id">#{{ order.id }} · {{ order.createdAt | fecha:'date' }}</option>
@@ -86,8 +87,8 @@ const REASONS = ['Producto vencido', 'Producto dañado', 'Cantidad incorrecta', 
                 <app-field-error [control]="form.controls.orderId" label="El pedido" />
               </div>
               <div class="field">
-                <label for="orderItemId">Producto</label>
-                <select id="orderItemId" class="select" formControlName="orderItemId">
+                <label for="orderItemId">Producto <span class="req" aria-hidden="true">*</span></label>
+                <select id="orderItemId" aria-required="true" class="select" formControlName="orderItemId">
                   <option [ngValue]="null" disabled>{{ items().length ? 'Selecciona un producto' : 'Primero elige un pedido' }}</option>
                   @for (item of items(); track item.id) {
                     <option [ngValue]="item.id">{{ item.productName }} ×{{ item.quantity }}</option>
@@ -96,16 +97,16 @@ const REASONS = ['Producto vencido', 'Producto dañado', 'Cantidad incorrecta', 
                 <app-field-error [control]="form.controls.orderItemId" label="El producto" />
               </div>
               <div class="field">
-                <label for="reason">Motivo</label>
-                <select id="reason" class="select" formControlName="reason">
+                <label for="reason">Motivo <span class="req" aria-hidden="true">*</span></label>
+                <select id="reason" aria-required="true" class="select" formControlName="reason">
                   <option value="" disabled>Selecciona un motivo</option>
                   @for (reason of reasons; track reason) { <option [value]="reason">{{ reason }}</option> }
                 </select>
                 <app-field-error [control]="form.controls.reason" label="El motivo" />
               </div>
               <div class="field">
-                <label for="description">Descripción</label>
-                <textarea id="description" class="textarea" formControlName="description" maxlength="1000"
+                <label for="description">Descripción <span class="req" aria-hidden="true">*</span></label>
+                <textarea id="description" aria-required="true" class="textarea" formControlName="description" maxlength="1000"
                           placeholder="Cuéntanos qué ocurrió con el producto."></textarea>
                 <span class="hint num">{{ descriptionLength() }}/1000 · mínimo 10 caracteres</span>
                 <app-field-error [control]="form.controls.description" label="La descripción" />

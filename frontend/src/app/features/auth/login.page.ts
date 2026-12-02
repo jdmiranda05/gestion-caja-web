@@ -30,18 +30,18 @@ import { AuthLayout } from './auth-layout';
 
       <form [formGroup]="form" (ngSubmit)="submit()" class="stack" novalidate>
         <div class="field">
-          <label for="username">Usuario</label>
-          <input id="username" class="input" formControlName="username" autocomplete="username"
+          <label for="username">Usuario <span class="req" aria-hidden="true">*</span></label>
+          <input id="username" aria-required="true" class="input" formControlName="username" autocomplete="username"
                  placeholder="tu_usuario" aria-describedby="username-error" />
           <app-field-error [control]="form.controls.username" label="El usuario" id="username-error" />
         </div>
 
         <div class="field">
           <div class="row-between">
-            <label for="password">Contraseña</label>
+            <label for="password">Contraseña <span class="req" aria-hidden="true">*</span></label>
           </div>
           <div class="pw">
-            <input id="password" class="input" [type]="showPassword() ? 'text' : 'password'" formControlName="password"
+            <input id="password" aria-required="true" class="input" [type]="showPassword() ? 'text' : 'password'" formControlName="password"
                    autocomplete="current-password" aria-describedby="password-error" />
             <button type="button" class="btn btn-ghost btn-icon btn-sm" (click)="showPassword.set(!showPassword())"
                     [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'">

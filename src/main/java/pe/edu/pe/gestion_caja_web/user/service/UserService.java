@@ -1,5 +1,6 @@
 package pe.edu.pe.gestion_caja_web.user.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -8,6 +9,8 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pe.edu.pe.gestion_caja_web.audit.model.AuditAction;
+import pe.edu.pe.gestion_caja_web.audit.service.AuditService;
 import pe.edu.pe.gestion_caja_web.user.dto.UserResponse;
 import pe.edu.pe.gestion_caja_web.user.model.Role;
 import pe.edu.pe.gestion_caja_web.user.model.User;
@@ -21,15 +24,18 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
 
     /**
      * Inicializa el servicio con el repositorio y el codificador de contraseñas.
      */
     public UserService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            AuditService auditService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.auditService = auditService;
     }
 
     /**
@@ -70,7 +76,10 @@ public class UserService {
                 Role.CUSTOMER
         );
 
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        auditService.record(AuditAction.USER_REGISTERED, "USER", saved.getId(), saved.getUsername(),
+                null, Role.CUSTOMER.name(), saved.getEmail());
+        return saved;
     }
 
     /**
@@ -98,7 +107,56 @@ public class UserService {
                     HttpStatus.CONFLICT, "No puedes cambiar tu propio rol.");
         }
 
+        Role previous = user.getRole();
         user.setRole(role);
-        return UserResponse.from(userRepository.save(user));
+        User saved = userRepository.save(user);
+        if (previous != role) {
+            auditService.record(AuditAction.ROLE_CHANGED, "USER", saved.getId(), saved.getUsername(),
+                    previous.name(), role.name(), null);
+        }
+        return UserResponse.from(saved);
+    }
+
+    /**
+     * Cambia la contraseña del usuario autenticado verificando la actual.
+     * Los tokens emitidos antes del cambio dejan de ser válidos.
+     */
+    @Transactional
+    public void changePassword(String username, String currentPassword, String newPassword) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión no válida."));
+
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña actual no es correcta.");
+        }
+        if (newPassword == null || newPassword.length() < 8) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La nueva contraseña debe tener al menos 8 caracteres.");
+        }
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La nueva contraseña debe ser distinta de la actual.");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setPasswordChangedAt(LocalDateTime.now());
+        userRepository.save(user);
+        auditService.record(AuditAction.PASSWORD_CHANGED, "USER", user.getId(), user.getUsername(),
+                null, null, "Las sesiones abiertas se cerraron");
+    }
+
+    /**
+     * Quita el bloqueo temporal por intentos fallidos (solo ADMIN).
+     */
+    @Transactional
+    public UserResponse unlock(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
+        user.setLockedUntil(null);
+        user.setFailedLoginAttempts(0);
+        User saved = userRepository.save(user);
+        auditService.record(AuditAction.ACCOUNT_UNLOCKED, "USER", saved.getId(), saved.getUsername(),
+                null, null, null);
+        return UserResponse.from(saved);
     }
 }

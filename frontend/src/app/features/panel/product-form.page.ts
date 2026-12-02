@@ -1,17 +1,19 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ProductApi } from '../../core/api';
+import { AuditApi, ProductApi } from '../../core/api';
+import { AuditEvent } from '../../core/models';
 import { toApiError } from '../../core/http-error';
 import { ToastService } from '../../core/toast.service';
 import { FieldError } from '../../shared/field-error';
 import { applyServerErrors, decimals2, integer, notBlank, touchAll } from '../../shared/forms';
 import { Icon } from '../../shared/icon';
+import { FechaPipe } from '../../shared/pipes';
 import { ErrorState } from '../../shared/states';
 
 @Component({
   selector: 'app-product-form-page',
-  imports: [ReactiveFormsModule, RouterLink, FieldError, Icon, ErrorState],
+  imports: [ReactiveFormsModule, RouterLink, FieldError, Icon, ErrorState, FechaPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page narrow">
@@ -37,30 +39,31 @@ import { ErrorState } from '../../shared/states';
               </div>
             } @else {
               <div class="form-grid">
+                <p class="form-legend"><span class="req" aria-hidden="true">*</span> Campos obligatorios</p>
                 <div class="field span-2">
-                  <label for="name">Nombre</label>
-                  <input id="name" class="input" formControlName="name" maxlength="80" placeholder="Ej. Leche entera 1 L" />
+                  <label for="name">Nombre <span class="req" aria-hidden="true">*</span></label>
+                  <input id="name" aria-required="true" class="input" formControlName="name" maxlength="80" placeholder="Ej. Leche entera 1 L" />
                   <app-field-error [control]="form.controls.name" label="El nombre" />
                 </div>
                 <div class="field span-2">
-                  <label for="category">Categoría</label>
-                  <input id="category" class="input" formControlName="category" list="categorias" maxlength="40" placeholder="Ej. Lácteos" />
+                  <label for="category">Categoría <span class="req" aria-hidden="true">*</span></label>
+                  <input id="category" aria-required="true" class="input" formControlName="category" list="categorias" maxlength="40" placeholder="Ej. Lácteos" />
                   <datalist id="categorias">
                     @for (cat of suggestions; track cat) { <option [value]="cat"></option> }
                   </datalist>
                   <app-field-error [control]="form.controls.category" label="La categoría" />
                 </div>
                 <div class="field">
-                  <label for="price">Precio</label>
+                  <label for="price">Precio <span class="req" aria-hidden="true">*</span></label>
                   <div class="input-prefix">
                     <span>S/</span>
-                    <input id="price" class="input num" type="number" inputmode="decimal" step="0.10" min="0.10" formControlName="price" placeholder="0.00" />
+                    <input id="price" aria-required="true" class="input num" type="number" inputmode="decimal" step="0.10" min="0.10" formControlName="price" placeholder="0.00" />
                   </div>
                   <app-field-error [control]="form.controls.price" label="El precio" />
                 </div>
                 <div class="field">
-                  <label for="stock">Stock inicial</label>
-                  <input id="stock" class="input num" type="number" inputmode="numeric" step="1" min="0" formControlName="stock" placeholder="0" />
+                  <label for="stock">{{ isEdit() ? 'Stock' : 'Stock inicial' }} <span class="req" aria-hidden="true">*</span></label>
+                  <input id="stock" aria-required="true" class="input num" type="number" inputmode="numeric" step="1" min="0" formControlName="stock" placeholder="0" />
                   <span class="hint">Unidades disponibles para la venta.</span>
                   <app-field-error [control]="form.controls.stock" label="El stock" />
                 </div>
@@ -81,6 +84,37 @@ import { ErrorState } from '../../shared/states';
             </div>
           </div>
         </form>
+
+        @if (isEdit()) {
+          <section class="card history">
+            <header class="card-header"><div><h2>Historial del producto</h2><p>Cambios de precio, reposiciones y ediciones.</p></div></header>
+            @if (historyLoading()) {
+              <div class="card-body stack-sm">@for (i of [1,2,3]; track i) { <span class="skeleton" style="height: 14px"></span> }</div>
+            } @else if (history().length === 0) {
+              <p class="card-body muted">Sin cambios registrados todavía.</p>
+            } @else {
+              <ol class="timeline card-body">
+                @for (h of history(); track h.id) {
+                  <li>
+                    <span class="dot"></span>
+                    <div>
+                      <div class="row wrap">
+                        <strong>{{ h.actionLabel }}</strong>
+                        @if (h.oldValue || h.newValue) {
+                          <span class="diff">
+                            @if (h.oldValue) { <span class="old">{{ h.oldValue }}</span><app-icon name="arrow-right" [size]="12" /> }
+                            <span class="new">{{ h.newValue }}</span>
+                          </span>
+                        }
+                      </div>
+                      <span class="muted meta">{{ h.actorUsername ?? 'Sistema' }} · {{ h.occurredAt | fecha }}@if (h.details) { · {{ h.details }} }</span>
+                    </div>
+                  </li>
+                }
+              </ol>
+            }
+          </section>
+        }
       }
     </div>
   `,
@@ -89,12 +123,22 @@ import { ErrorState } from '../../shared/states';
     .back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--s-4); color: var(--ink-3); font-size: var(--text-sm); font-weight: 500; }
     .back:hover { color: var(--ink); text-decoration: none; }
     .form-alert { margin-top: var(--s-5); }
+    .history { margin-top: var(--s-6); }
+    .timeline { list-style: none; margin: 0; display: grid; gap: var(--s-4); }
+    .timeline li { position: relative; display: grid; grid-template-columns: 12px 1fr; gap: var(--s-3); font-size: var(--text-sm); }
+    .timeline li:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 16px; bottom: calc(-1 * var(--s-4)); width: 1px; background: var(--line); }
+    .dot { width: 11px; height: 11px; margin-top: 4px; border-radius: 50%; border: 2px solid var(--brand); background: var(--surface); }
+    .diff { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+    .old { color: var(--ink-3); text-decoration: line-through; }
+    .new { font-weight: 600; }
+    .meta { font-size: var(--text-xs); }
     @media (max-width: 640px) { .card-footer { flex-direction: column-reverse; align-items: stretch; } .card-footer .row > * { flex: 1; } }
   `,
 })
 export class ProductFormPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ProductApi);
+  private readonly audit = inject(AuditApi);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
@@ -105,6 +149,8 @@ export class ProductFormPage implements OnInit {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly loadError = signal<string | null>(null);
+  protected readonly history = signal<AuditEvent[]>([]);
+  protected readonly historyLoading = signal(false);
   protected readonly suggestions = ['Abarrotes', 'Bebidas', 'Lacteos', 'Limpieza', 'Panaderia', 'Snacks'];
 
   protected readonly form = this.fb.group({
@@ -127,6 +173,18 @@ export class ProductFormPage implements OnInit {
         this.loadError.set(toApiError(err).message);
         this.loading.set(false);
       },
+    });
+    this.loadHistory(Number(id));
+  }
+
+  private loadHistory(id: number): void {
+    this.historyLoading.set(true);
+    this.audit.productHistory(id).subscribe({
+      next: (events) => {
+        this.history.set(events);
+        this.historyLoading.set(false);
+      },
+      error: () => this.historyLoading.set(false),
     });
   }
 

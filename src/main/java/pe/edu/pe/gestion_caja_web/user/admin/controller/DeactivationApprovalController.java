@@ -3,6 +3,7 @@ package pe.edu.pe.gestion_caja_web.user.admin.controller;
 import java.security.Principal;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import pe.edu.pe.gestion_caja_web.audit.model.AuditAction;
+import pe.edu.pe.gestion_caja_web.audit.service.AuditService;
 import pe.edu.pe.gestion_caja_web.user.admin.model.DeactivationStatus;
 import pe.edu.pe.gestion_caja_web.user.admin.model.UserAdminAudit;
 import pe.edu.pe.gestion_caja_web.user.admin.model.UserDeactivationRequest;
@@ -37,6 +40,22 @@ public class DeactivationApprovalController {
         this.requestRepository = requestRepository;
         this.auditRepository = auditRepository;
     }
+
+    private AuditService auditTrail;
+
+    @Autowired(required = false)
+    public void setAuditService(AuditService auditService) {
+        this.auditTrail = auditService;
+    }
+
+    private void audit(AuditAction action, UserDeactivationRequest request) {
+        if (auditTrail != null) {
+            auditTrail.record(action, "USER", request.getTargetUserId(),
+                    auditTrail.userLabel(request.getTargetUserId()), "PENDING", request.getStatus().name(),
+                    "Solicitud #" + request.getId());
+        }
+    }
+
 
     @GetMapping
     public List<UserDeactivationRequest> list(
@@ -75,6 +94,7 @@ public class DeactivationApprovalController {
                         id
                 );
 
+        audit(AuditAction.DEACTIVATION_APPROVED, request);
         return ResponseEntity.ok(request);
     }
 
@@ -89,6 +109,7 @@ public class DeactivationApprovalController {
                         id
                 );
 
+        audit(AuditAction.DEACTIVATION_REJECTED, request);
         return ResponseEntity.ok(request);
     }
 }

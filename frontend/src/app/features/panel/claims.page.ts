@@ -87,7 +87,7 @@ const ACTIONS: Record<string, string> = {
       <form class="stack" [formGroup]="form" (ngSubmit)="resolve()" novalidate>
         <blockquote class="quote">{{ resolving()?.description }}</blockquote>
         <fieldset class="decision">
-          <legend class="label">Decisión</legend>
+          <legend class="label">Decisión <span class="req" aria-hidden="true">*</span></legend>
           <label class="option" [class.on]="form.controls.status.value === 'RESOLVED'">
             <input type="radio" formControlName="status" value="RESOLVED" /> <app-icon name="check-circle" />
             <span><strong>Resolver</strong><small>Se atiende lo solicitado</small></span>
@@ -99,8 +99,8 @@ const ACTIONS: Record<string, string> = {
         </fieldset>
         <app-field-error [control]="form.controls.status" label="La decisión" />
         <div class="field">
-          <label for="response">Respuesta para el cliente</label>
-          <textarea id="response" class="textarea" formControlName="response" maxlength="1000" placeholder="Explica la solución o el motivo del rechazo."></textarea>
+          <label for="response">Respuesta para el cliente <span class="req" aria-hidden="true">*</span></label>
+          <textarea id="response" aria-required="true" class="textarea" formControlName="response" maxlength="1000" placeholder="Explica la solución o el motivo del rechazo."></textarea>
           <app-field-error [control]="form.controls.response" label="La respuesta" />
         </div>
         @if (formError()) { <div class="alert alert-danger"><app-icon name="alert-circle" [size]="18" /><div>{{ formError() }}</div></div> }

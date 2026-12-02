@@ -27,6 +27,8 @@ export interface User {
   email: string;
   role: Role;
   active: boolean;
+  lastLoginAt: string | null;
+  lockedUntil: string | null;
 }
 
 export interface Product {
@@ -167,4 +169,41 @@ export interface ApiError {
   message: string;
   path?: string;
   fieldErrors?: Record<string, string>;
+}
+
+export type AuditCategory = 'SECURITY' | 'USERS' | 'PRODUCTS' | 'SALES' | 'CLAIMS';
+
+/** Evento del historial de auditoría. */
+export interface AuditEvent {
+  id: number;
+  occurredAt: string;
+  actorUsername: string | null;
+  actorRole: Role | null;
+  category: AuditCategory;
+  action: string;
+  actionLabel: string;
+  entityType: string | null;
+  entityId: number | null;
+  entityLabel: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  details: string | null;
+  ipAddress: string | null;
+}
+
+export interface Page<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface AuditFilter {
+  category?: AuditCategory | null;
+  q?: string | null;
+  from?: string | null;
+  to?: string | null;
+  page?: number;
+  size?: number;
 }

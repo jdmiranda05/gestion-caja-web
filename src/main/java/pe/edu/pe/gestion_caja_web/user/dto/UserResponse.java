@@ -1,5 +1,7 @@
 package pe.edu.pe.gestion_caja_web.user.dto;
 
+import java.time.LocalDateTime;
+
 import pe.edu.pe.gestion_caja_web.user.model.Role;
 import pe.edu.pe.gestion_caja_web.user.model.User;
 
@@ -13,6 +15,8 @@ public class UserResponse {
     private final String email;
     private final Role role;
     private final boolean active;
+    private final LocalDateTime lastLoginAt;
+    private final LocalDateTime lockedUntil;
 
     /**
      * Construye una respuesta sin exponer la contraseña del usuario.
@@ -25,11 +29,21 @@ public class UserResponse {
      * Construye una respuesta incluyendo el estado de la cuenta.
      */
     public UserResponse(Long id, String username, String email, Role role, boolean active) {
+        this(id, username, email, role, active, null, null);
+    }
+
+    /**
+     * Construye una respuesta con los datos de seguridad de la cuenta.
+     */
+    public UserResponse(Long id, String username, String email, Role role, boolean active,
+            LocalDateTime lastLoginAt, LocalDateTime lockedUntil) {
         this.id = id;
         this.username = username;
         this.email = email;
         this.role = role;
         this.active = active;
+        this.lastLoginAt = lastLoginAt;
+        this.lockedUntil = lockedUntil;
     }
 
     /**
@@ -67,6 +81,16 @@ public class UserResponse {
         return active;
     }
 
+    /** Fecha del último inicio de sesión correcto. */
+    public LocalDateTime getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    /** Fin del bloqueo temporal; nulo si la cuenta no está bloqueada. */
+    public LocalDateTime getLockedUntil() {
+        return lockedUntil;
+    }
+
     /**
      * Convierte una entidad de usuario en una respuesta pública.
      */
@@ -76,7 +100,9 @@ public class UserResponse {
                 user.getUsername(),
                 user.getEmail(),
                 user.getRole(),
-                user.isActive()
+                user.isActive(),
+                user.getLastLoginAt(),
+                user.isLocked() ? user.getLockedUntil() : null
         );
     }
 }

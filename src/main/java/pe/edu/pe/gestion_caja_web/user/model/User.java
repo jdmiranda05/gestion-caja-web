@@ -1,5 +1,7 @@
 package pe.edu.pe.gestion_caja_web.user.model;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -28,6 +30,17 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Role role;
     private boolean active = true;
+
+    /** Intentos fallidos consecutivos desde el último acceso correcto. */
+    private int failedLoginAttempts = 0;
+
+    /** Si tiene valor futuro, la cuenta está bloqueada temporalmente. */
+    private LocalDateTime lockedUntil;
+
+    private LocalDateTime lastLoginAt;
+
+    /** Los tokens emitidos antes de esta fecha dejan de ser válidos. */
+    private LocalDateTime passwordChangedAt;
 
     public User() {
     }
@@ -81,4 +94,40 @@ public class User {
 public void setActive(boolean active) {
     this.active = active;
 }
+
+    public int getFailedLoginAttempts() {
+        return failedLoginAttempts;
+    }
+
+    public void setFailedLoginAttempts(int failedLoginAttempts) {
+        this.failedLoginAttempts = failedLoginAttempts;
+    }
+
+    public LocalDateTime getLockedUntil() {
+        return lockedUntil;
+    }
+
+    public void setLockedUntil(LocalDateTime lockedUntil) {
+        this.lockedUntil = lockedUntil;
+    }
+
+    public boolean isLocked() {
+        return lockedUntil != null && lockedUntil.isAfter(LocalDateTime.now());
+    }
+
+    public LocalDateTime getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    public void setLastLoginAt(LocalDateTime lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
+    }
+
+    public LocalDateTime getPasswordChangedAt() {
+        return passwordChangedAt;
+    }
+
+    public void setPasswordChangedAt(LocalDateTime passwordChangedAt) {
+        this.passwordChangedAt = passwordChangedAt;
+    }
 }

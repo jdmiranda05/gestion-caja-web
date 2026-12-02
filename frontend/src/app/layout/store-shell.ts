@@ -21,6 +21,7 @@ import { ThemeToggle } from './theme-toggle';
           @if (auth.isCustomer()) {
             <a routerLink="/pedidos" routerLinkActive="active">Mis pedidos</a>
             <a routerLink="/reclamos" routerLinkActive="active">Reclamos</a>
+            <a routerLink="/cuenta" routerLinkActive="active">Mi cuenta</a>
           }
           @if (auth.isStaff()) {
             <a routerLink="/panel">Panel de gestión</a>
@@ -61,6 +62,7 @@ import { ThemeToggle } from './theme-toggle';
           @if (auth.isCustomer()) {
             <a routerLink="/pedidos" routerLinkActive="active">Mis pedidos</a>
             <a routerLink="/reclamos" routerLinkActive="active">Reclamos</a>
+            <a routerLink="/cuenta" routerLinkActive="active">Mi cuenta</a>
           }
           @if (auth.isStaff()) { <a routerLink="/panel">Panel de gestión</a> }
           @if (!auth.isAuthenticated()) { <a routerLink="/registro">Crear cuenta</a> }

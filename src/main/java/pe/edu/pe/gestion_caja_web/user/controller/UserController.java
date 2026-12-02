@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import pe.edu.pe.gestion_caja_web.common.ApiErrorResponse;
+import pe.edu.pe.gestion_caja_web.user.dto.ChangePasswordRequest;
 import pe.edu.pe.gestion_caja_web.user.dto.LoginRequest;
 import pe.edu.pe.gestion_caja_web.user.dto.LoginResponse;
 import pe.edu.pe.gestion_caja_web.user.dto.RegisterRequest;
@@ -30,6 +32,7 @@ import pe.edu.pe.gestion_caja_web.user.dto.UserResponse;
 import pe.edu.pe.gestion_caja_web.user.model.User;
 import pe.edu.pe.gestion_caja_web.user.repository.UserRepository;
 import pe.edu.pe.gestion_caja_web.user.security.JwtService;
+import pe.edu.pe.gestion_caja_web.user.security.LoginAttemptService;
 import pe.edu.pe.gestion_caja_web.user.service.UserService;
 
 /**
@@ -43,16 +46,19 @@ public class UserController {
     private final UserRepository userRepository;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final LoginAttemptService loginAttempts;
 
     public UserController(
             UserService userService,
             UserRepository userRepository,
             AuthenticationManager authenticationManager,
-            JwtService jwtService) {
+            JwtService jwtService,
+            LoginAttemptService loginAttempts) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.loginAttempts = loginAttempts;
     }
 
     /**
@@ -71,27 +77,45 @@ public class UserController {
 
     /**
      * Valida las credenciales contra la base de datos y emite un JWT firmado (HS256).
+     * Tras varios intentos fallidos seguidos la cuenta se bloquea temporalmente (423).
      */
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        String username = request.getUsername().trim();
+
+        var lockedFor = loginAttempts.remainingLockMinutes(username);
+        if (lockedFor.isPresent()) {
+            return error(HttpStatus.LOCKED, "Tu cuenta está bloqueada por intentos fallidos. Inténtalo en "
+                    + lockedFor.get() + " minuto(s) o pide al administrador que la desbloquee.", http);
+        }
+
         try {
             Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+                    new UsernamePasswordAuthenticationToken(username, request.getPassword()));
 
             User user = userRepository.findByUsername(authentication.getName())
                     .orElseThrow(() -> new IllegalStateException("No se encontró el usuario autenticado."));
 
+            loginAttempts.onSuccess(user.getUsername());
             Instant expiresAt = jwtService.expirationFromNow();
             String token = jwtService.generateToken(user.getUsername(), user.getRole());
 
             return ResponseEntity.ok(new LoginResponse(token, user.getUsername(), user.getRole(), expiresAt));
 
         } catch (DisabledException exception) {
-            return unauthorized("Tu cuenta está desactivada. Comunícate con el administrador.", http);
+            loginAttempts.onFailure(username, "Cuenta desactivada");
+            return error(HttpStatus.UNAUTHORIZED, "Tu cuenta está desactivada. Comunícate con el administrador.", http);
+        } catch (LockedException exception) {
+            return error(HttpStatus.LOCKED, "Tu cuenta está bloqueada temporalmente.", http);
         } catch (BadCredentialsException exception) {
-            return unauthorized("Usuario o contraseña incorrectos.", http);
+            boolean lockedNow = loginAttempts.onFailure(username, "Contraseña incorrecta");
+            if (lockedNow) {
+                return error(HttpStatus.LOCKED, "Demasiados intentos fallidos. Tu cuenta quedó bloqueada "
+                        + loginAttempts.lockMinutes() + " minutos.", http);
+            }
+            return error(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos.", http);
         } catch (AuthenticationException exception) {
-            return unauthorized("No se pudo iniciar sesión.", http);
+            return error(HttpStatus.UNAUTHORIZED, "No se pudo iniciar sesión.", http);
         }
     }
 
@@ -125,8 +149,26 @@ public class UserController {
         return ResponseEntity.ok(UserResponse.from(user));
     }
 
-    private ResponseEntity<ApiErrorResponse> unauthorized(String message, HttpServletRequest http) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(ApiErrorResponse.of(401, "Unauthorized", message, http.getRequestURI()));
+    /**
+     * Cambia la contraseña del usuario autenticado (204). El frontend cierra la sesión después.
+     */
+    @PutMapping("/me/password")
+    public ResponseEntity<Void> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request, Authentication authentication) {
+        userService.changePassword(authentication.getName(), request.currentPassword(), request.newPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Quita el bloqueo por intentos fallidos (solo ADMIN).
+     */
+    @PostMapping("/{id}/unlock")
+    public UserResponse unlock(@PathVariable Long id) {
+        return userService.unlock(id);
+    }
+
+    private ResponseEntity<ApiErrorResponse> error(HttpStatus status, String message, HttpServletRequest http) {
+        return ResponseEntity.status(status)
+                .body(ApiErrorResponse.of(status.value(), status.getReasonPhrase(), message, http.getRequestURI()));
     }
 }

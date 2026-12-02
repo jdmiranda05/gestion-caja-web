@@ -9,6 +9,7 @@ import { Product } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { FieldError } from '../../shared/field-error';
 import { integer } from '../../shared/forms';
+import { downloadCsv, today } from '../../shared/csv';
 import { Icon } from '../../shared/icon';
 import { Modal } from '../../shared/overlays';
 import { Pager, pageOf } from '../../shared/pager';
@@ -32,6 +33,7 @@ type Tab = 'activos' | 'retirados';
           <p>Crea, edita, repone stock o retira productos del catálogo.</p>
         </div>
         <div class="actions">
+          <button class="btn" (click)="exportCsv()" [disabled]="loading() || filtered().length === 0"><app-icon name="receipt" />Exportar CSV</button>
           <a class="btn btn-primary" routerLink="/panel/productos/nuevo"><app-icon name="plus" />Nuevo producto</a>
         </div>
       </header>
@@ -128,8 +130,8 @@ type Tab = 'activos' | 'retirados';
                title="Reponer stock" [subtitle]="restockTarget()?.name + ' · stock actual ' + restockTarget()?.stock">
       <form class="stack" [formGroup]="restockForm" (ngSubmit)="saveRestock()" novalidate>
         <div class="field">
-          <label for="units">Unidades a agregar</label>
-          <input id="units" class="input" type="number" min="1" max="10000" step="1" formControlName="units" />
+          <label for="units">Unidades a agregar <span class="req" aria-hidden="true">*</span></label>
+          <input id="units" aria-required="true" class="input" type="number" min="1" max="10000" step="1" formControlName="units" />
           <app-field-error [control]="units" label="Las unidades" />
         </div>
         <div class="quick row wrap">
@@ -292,6 +294,13 @@ export class ProductsPage implements OnInit {
         this.toast.error('No se pudo restaurar', toApiError(err).message);
       },
     });
+  }
+
+  protected exportCsv(): void {
+    const rows = this.filtered().map((p) => [p.id, p.name, p.category, Number(p.price).toFixed(2), p.stock,
+      p.active ? 'Activo' : 'Retirado']);
+    downloadCsv(`productos-${this.tab()}-${today()}.csv`, ['ID', 'Producto', 'Categoría', 'Precio (S/)', 'Stock', 'Estado'], rows);
+    this.toast.ok('Inventario exportado', `${rows.length} productos`);
   }
 
   private flash(id: number): void {

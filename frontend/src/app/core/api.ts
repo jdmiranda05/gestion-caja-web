@@ -2,6 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  AuditEvent,
+  AuditFilter,
   Claim,
   ClaimAudit,
   ClaimRequest,
@@ -9,6 +11,7 @@ import {
   DailySales,
   DeactivationRequest,
   DeactivationStatus,
+  Page,
   Product,
   ProductRequest,
   Purchase,
@@ -157,6 +160,14 @@ export class UserApi {
     return this.http.put<User>(`/api/users/${id}/role`, { role });
   }
 
+  unlock(id: number): Observable<User> {
+    return this.http.post<User>(`/api/users/${id}/unlock`, {});
+  }
+
+  changeOwnPassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http.put<void>('/api/users/me/password', { currentPassword, newPassword });
+  }
+
   requestDeactivation(targetUserId: number, reason: string): Observable<DeactivationRequest> {
     return this.http.post<DeactivationRequest>('/api/admin/users/deactivation-requests', {
       targetUserId,
@@ -179,5 +190,23 @@ export class UserApi {
 
   reject(id: number): Observable<DeactivationRequest> {
     return this.http.post<DeactivationRequest>(`/api/approvals/deactivation-requests/${id}/reject`, {});
+  }
+}
+
+/** Historial de auditoría. */
+@Injectable({ providedIn: 'root' })
+export class AuditApi {
+  private readonly http = inject(HttpClient);
+
+  search(filter: AuditFilter): Observable<Page<AuditEvent>> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(filter)) {
+      if (value !== null && value !== undefined && value !== '') params = params.set(key, String(value));
+    }
+    return this.http.get<Page<AuditEvent>>('/api/audit', { params });
+  }
+
+  productHistory(id: number): Observable<AuditEvent[]> {
+    return this.http.get<AuditEvent[]>(`/api/audit/products/${id}`);
   }
 }

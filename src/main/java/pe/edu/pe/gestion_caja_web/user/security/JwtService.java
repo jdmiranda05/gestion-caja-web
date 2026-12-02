@@ -132,6 +132,19 @@ public class JwtService {
                                 );
                             }
 
+                            if (user.getPasswordChangedAt() != null && jwt.getIssuedAt() != null
+                                    && jwt.getIssuedAt().isBefore(user.getPasswordChangedAt()
+                                            .truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
+                                            .atZone(java.time.ZoneId.systemDefault()).toInstant())) {
+                                return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.failure(
+                                        new org.springframework.security.oauth2.core.OAuth2Error(
+                                                "invalid_token",
+                                                "La contraseña cambió; inicia sesión nuevamente.",
+                                                null
+                                        )
+                                );
+                            }
+
                             return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.success();
                         }
                 )

@@ -3,6 +3,7 @@ package pe.edu.pe.gestion_caja_web.purchase.controller;
 import jakarta.validation.Valid;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import pe.edu.pe.gestion_caja_web.audit.model.AuditAction;
+import pe.edu.pe.gestion_caja_web.audit.service.AuditService;
 import pe.edu.pe.gestion_caja_web.purchase.dto.PurchaseRequest;
 import pe.edu.pe.gestion_caja_web.purchase.dto.PurchaseResponse;
 import pe.edu.pe.gestion_caja_web.purchase.service.PurchaseService;
@@ -32,6 +35,14 @@ public class PurchaseController {
         this.purchaseService = purchaseService;
     }
 
+    private AuditService auditService;
+
+    @Autowired(required = false)
+    public void setAuditService(AuditService auditService) {
+        this.auditService = auditService;
+    }
+
+
     /**
      * Registra la compra del cliente que inició sesión.
      */
@@ -40,7 +51,12 @@ public class PurchaseController {
     public PurchaseResponse placeOrder(
             @Valid @RequestBody PurchaseRequest request,
             Authentication authentication) {
-        return purchaseService.placeOrder(authentication.getName(), request);
+        PurchaseResponse order = purchaseService.placeOrder(authentication.getName(), request);
+        if (order != null && auditService != null) {
+            auditService.record(AuditAction.PURCHASE_PLACED, "ORDER", order.id(), "Pedido #" + order.id(),
+                    null, "S/ " + order.total(), order.items().size() + " producto(s)");
+        }
+        return order;
     }
 
     /**

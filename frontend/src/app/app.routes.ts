@@ -63,6 +63,17 @@ export const routes: Routes = [
         loadComponent: () => import('./features/panel/approvals.page').then((m) => m.ApprovalsPage),
       },
       {
+        path: 'historial',
+        canActivate: [roleGuard('ADMIN')],
+        title: 'Historial · Panel',
+        loadComponent: () => import('./features/panel/audit.page').then((m) => m.AuditPage),
+      },
+      {
+        path: 'cuenta',
+        title: 'Mi cuenta · Panel',
+        loadComponent: () => import('./features/account.page').then((m) => m.AccountPage),
+      },
+      {
         path: 'usuarios',
         canActivate: [roleGuard('ADMIN')],
         title: 'Usuarios · Panel',
@@ -95,6 +106,12 @@ export const routes: Routes = [
         canActivate: [roleGuard('CUSTOMER')],
         title: 'Reclamos · Alondralu',
         loadComponent: () => import('./features/store/claims.page').then((m) => m.CustomerClaimsPage),
+      },
+      {
+        path: 'cuenta',
+        canActivate: [authGuard],
+        title: 'Mi cuenta · Alondralu',
+        loadComponent: () => import('./features/account.page').then((m) => m.AccountPage),
       },
       {
         path: 'acceso-denegado',

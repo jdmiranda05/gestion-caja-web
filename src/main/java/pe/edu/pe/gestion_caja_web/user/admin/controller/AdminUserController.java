@@ -3,6 +3,7 @@ package pe.edu.pe.gestion_caja_web.user.admin.controller;
 import jakarta.validation.Valid;
 import java.security.Principal;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import pe.edu.pe.gestion_caja_web.audit.model.AuditAction;
+import pe.edu.pe.gestion_caja_web.audit.service.AuditService;
 import pe.edu.pe.gestion_caja_web.user.admin.model.UserDeactivationRequest;
 import pe.edu.pe.gestion_caja_web.user.admin.service.AdminUserService;
 
@@ -23,6 +26,14 @@ public class AdminUserController {
     public AdminUserController(AdminUserService adminUserService) {
         this.adminUserService = adminUserService;
     }
+
+    private AuditService auditService;
+
+    @Autowired(required = false)
+    public void setAuditService(AuditService auditService) {
+        this.auditService = auditService;
+    }
+
 
     public record DeactivationRequestBody(
             @jakarta.validation.constraints.NotNull(message = "Selecciona el usuario.")
@@ -44,6 +55,11 @@ public class AdminUserController {
                         body.reason()
                 );
 
+        if (auditService != null) {
+            auditService.record(AuditAction.DEACTIVATION_REQUESTED, "USER", request.getTargetUserId(),
+                    auditService.userLabel(request.getTargetUserId()), null, "PENDING", request.getReason());
+        }
+
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(request);
@@ -59,6 +75,12 @@ public class AdminUserController {
                         principal.getName(),
                         id
                 );
+
+        if (auditService != null) {
+            auditService.record(AuditAction.USER_DEACTIVATED, "USER", request.getTargetUserId(),
+                    auditService.userLabel(request.getTargetUserId()), "Activa", "Desactivada",
+                    "Solicitud #" + request.getId());
+        }
 
         return ResponseEntity.ok(request);
     }

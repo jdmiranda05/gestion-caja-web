@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { UserApi } from '../../core/api';
 import { AuthService } from '../../core/auth/auth.service';
 import { ConfirmService } from '../../core/confirm.service';
@@ -12,12 +12,13 @@ import { applyServerErrors, notBlank, touchAll } from '../../shared/forms';
 import { Icon } from '../../shared/icon';
 import { Modal } from '../../shared/overlays';
 import { Pager, pageOf } from '../../shared/pager';
+import { FechaPipe } from '../../shared/pipes';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/states';
 import { StatusBadge } from '../../shared/status-badge';
 
 @Component({
   selector: 'app-users-page',
-  imports: [ReactiveFormsModule, Icon, Modal, FieldError, Pager, EmptyState, ErrorState, SkeletonRows, StatusBadge],
+  imports: [ReactiveFormsModule, RouterLink, Icon, Modal, FieldError, Pager, EmptyState, ErrorState, SkeletonRows, StatusBadge, FechaPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -52,7 +53,7 @@ import { StatusBadge } from '../../shared/status-badge';
         } @else {
           <div class="table-wrap">
             <table class="table table-cards">
-              <thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th class="actions"></th></tr></thead>
+              <thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>Último acceso</th><th class="actions"></th></tr></thead>
               <tbody>
                 @for (user of visible(); track user.id) {
                   <tr>
@@ -75,8 +76,23 @@ import { StatusBadge } from '../../shared/status-badge';
                         </select>
                       }
                     </td>
-                    <td data-label="Estado"><app-status [value]="user.active ? 'ACTIVE' : 'INACTIVE'" /></td>
+                    <td data-label="Estado">
+                      @if (user.lockedUntil) {
+                        <span class="badge badge-warn" [title]="'Bloqueada hasta ' + (user.lockedUntil | fecha)">Bloqueada</span>
+                      } @else {
+                        <app-status [value]="user.active ? 'ACTIVE' : 'INACTIVE'" />
+                      }
+                    </td>
+                    <td data-label="Último acceso">
+                      @if (user.lastLoginAt) { <span [title]="user.lastLoginAt | fecha">{{ user.lastLoginAt | fecha:'relative' }}</span> }
+                      @else { <span class="muted">Nunca</span> }
+                    </td>
                     <td class="actions">
+                      @if (user.lockedUntil) {
+                        <button class="btn btn-sm" [disabled]="busyId() === user.id" (click)="unlock(user)"><app-icon name="lock" />Desbloquear</button>
+                      }
+                      <a class="btn btn-ghost btn-sm btn-icon" routerLink="/panel/historial" [queryParams]="{ buscar: user.username }"
+                         [attr.aria-label]="'Historial de ' + user.username" title="Ver historial"><app-icon name="clock" /></a>
                       @if (!isMe(user) && user.active) {
                         <button class="btn btn-ghost btn-sm danger" (click)="openDeactivate(user)">Solicitar desactivación</button>
                       }
@@ -97,8 +113,8 @@ import { StatusBadge } from '../../shared/status-badge';
         <div class="alert alert-warn"><app-icon name="alert" [size]="18" />
           <div>La solicitud debe ser aprobada por otro gerente o administrador antes de ejecutarse.</div></div>
         <div class="field">
-          <label for="reason">Motivo</label>
-          <textarea id="reason" class="textarea" formControlName="reason" maxlength="255" placeholder="Ej. Personal que dejó de laborar en la bodega."></textarea>
+          <label for="reason">Motivo <span class="req" aria-hidden="true">*</span></label>
+          <textarea id="reason" aria-required="true" class="textarea" formControlName="reason" maxlength="255" placeholder="Ej. Personal que dejó de laborar en la bodega."></textarea>
           <app-field-error [control]="form.controls.reason" label="El motivo" />
         </div>
         @if (formError()) { <div class="alert alert-danger"><app-icon name="alert-circle" [size]="18" /><div>{{ formError() }}</div></div> }
@@ -203,6 +219,21 @@ export class UsersPage {
         this.busyId.set(null);
         select.value = user.role;
         this.toast.error('No se pudo cambiar el rol', toApiError(err).message);
+      },
+    });
+  }
+
+  protected unlock(user: User): void {
+    this.busyId.set(user.id);
+    this.api.unlock(user.id).subscribe({
+      next: (updated) => {
+        this.busyId.set(null);
+        this.users.update((list) => list.map((u) => (u.id === updated.id ? updated : u)));
+        this.toast.ok('Cuenta desbloqueada', `${updated.username} ya puede iniciar sesión.`);
+      },
+      error: (err) => {
+        this.busyId.set(null);
+        this.toast.error('No se pudo desbloquear', toApiError(err).message);
       },
     });
   }

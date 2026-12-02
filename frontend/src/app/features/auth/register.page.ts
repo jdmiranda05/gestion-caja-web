@@ -41,30 +41,31 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
       }
 
       <form [formGroup]="form" (ngSubmit)="submit()" class="stack" novalidate>
+        <p class="form-legend"><span class="req" aria-hidden="true">*</span> Campos obligatorios</p>
         <div class="field">
-          <label for="username">Usuario</label>
-          <input id="username" class="input" formControlName="username" autocomplete="username" placeholder="maria.lopez" />
+          <label for="username">Usuario <span class="req" aria-hidden="true">*</span></label>
+          <input id="username" aria-required="true" class="input" formControlName="username" autocomplete="username" placeholder="maria.lopez" />
           <span class="hint">Entre 3 y 30 caracteres: letras, números, punto o guion.</span>
           <app-field-error [control]="form.controls.username" label="El usuario" />
         </div>
 
         <div class="field">
-          <label for="email">Correo electrónico</label>
-          <input id="email" class="input" type="email" formControlName="email" autocomplete="email" placeholder="nombre@correo.com" />
+          <label for="email">Correo electrónico <span class="req" aria-hidden="true">*</span></label>
+          <input id="email" aria-required="true" class="input" type="email" formControlName="email" autocomplete="email" placeholder="nombre@correo.com" />
           <app-field-error [control]="form.controls.email" label="El correo" />
         </div>
 
         <div class="field">
-          <label for="password">Contraseña</label>
-          <input id="password" class="input" type="password" formControlName="password" autocomplete="new-password" />
+          <label for="password">Contraseña <span class="req" aria-hidden="true">*</span></label>
+          <input id="password" aria-required="true" class="input" type="password" formControlName="password" autocomplete="new-password" />
           <div class="meter" [attr.data-level]="strength()" aria-hidden="true"><span></span><span></span><span></span></div>
           <span class="hint">{{ strengthLabel() }}</span>
           <app-field-error [control]="form.controls.password" label="La contraseña" />
         </div>
 
         <div class="field">
-          <label for="confirm">Repite la contraseña</label>
-          <input id="confirm" class="input" type="password" formControlName="confirm" autocomplete="new-password" />
+          <label for="confirm">Repite la contraseña <span class="req" aria-hidden="true">*</span></label>
+          <input id="confirm" aria-required="true" class="input" type="password" formControlName="confirm" autocomplete="new-password" />
           <app-field-error [control]="form.controls.confirm" label="La confirmación" />
         </div>
 

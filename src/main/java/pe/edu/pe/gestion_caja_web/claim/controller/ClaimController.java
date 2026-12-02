@@ -3,6 +3,7 @@ package pe.edu.pe.gestion_caja_web.claim.controller;
 import jakarta.validation.Valid;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import pe.edu.pe.gestion_caja_web.audit.model.AuditAction;
+import pe.edu.pe.gestion_caja_web.audit.service.AuditService;
 import pe.edu.pe.gestion_caja_web.claim.dto.ClaimAuditResponse;
 import pe.edu.pe.gestion_caja_web.claim.dto.ClaimRequest;
 import pe.edu.pe.gestion_caja_web.claim.dto.ClaimResolutionRequest;
@@ -36,6 +39,20 @@ public class ClaimController {
         this.claimService = claimService;
     }
 
+    private AuditService auditService;
+
+    @Autowired(required = false)
+    public void setAuditService(AuditService auditService) {
+        this.auditService = auditService;
+    }
+
+    private void audit(AuditAction action, Long id, String label, String oldValue, String newValue, String details) {
+        if (auditService != null) {
+            auditService.record(action, "CLAIM", id, label, oldValue, newValue, details);
+        }
+    }
+
+
     /**
      * Registra un reclamo para el cliente que inició sesión.
      */
@@ -44,7 +61,10 @@ public class ClaimController {
     public ClaimResponse createClaim(
             @Valid @RequestBody ClaimRequest request,
             Authentication authentication) {
-        return claimService.createClaim(authentication.getName(), request);
+        ClaimResponse claim = claimService.createClaim(authentication.getName(), request);
+        audit(AuditAction.CLAIM_CREATED, claim.id(), "Reclamo #" + claim.id() + " · " + claim.productName(),
+                null, claim.status().name(), claim.reason());
+        return claim;
     }
 
     /**
@@ -72,7 +92,10 @@ public StaffClaimResponse startReview(
         @org.springframework.web.bind.annotation.PathVariable Long claimId,
         Authentication authentication) {
 
-    return claimService.startReview(claimId, authentication.getName());
+    StaffClaimResponse claim = claimService.startReview(claimId, authentication.getName());
+    audit(AuditAction.CLAIM_REVIEW_STARTED, claim.id(), claim.internalCode() + " · " + claim.productName(),
+            "PENDING", claim.status().name(), null);
+    return claim;
 }
 /**
  * Permite al personal resolver o rechazar un reclamo en revision.
@@ -83,10 +106,14 @@ public StaffClaimResponse resolveClaim(
         @Valid @RequestBody ClaimResolutionRequest request,
         Authentication authentication) {
 
-    return claimService.resolveClaim(
+    StaffClaimResponse claim = claimService.resolveClaim(
             claimId,
             authentication.getName(),
             request);
+    audit(claim.status() == ClaimStatus.REJECTED ? AuditAction.CLAIM_REJECTED : AuditAction.CLAIM_RESOLVED,
+            claim.id(), claim.internalCode() + " · " + claim.productName(), "IN_REVIEW", claim.status().name(),
+            request.response());
+    return claim;
 }
 /**
  * Consulta el historial de auditoria de un reclamo.

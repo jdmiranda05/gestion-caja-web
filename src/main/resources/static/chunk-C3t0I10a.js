@@ -1,0 +1,2 @@
+function u(o,r,i){let c=e=>`"${(e==null?``:String(e)).replace(/"/g,`""`)}"`,s=[r,...i].map(e=>e.map(c).join(`;`)),l=new Blob([`﻿`+s.join(`\r
+`)],{type:`text/csv;charset=utf-8`}),t=URL.createObjectURL(l),n=document.createElement(`a`);n.href=t,n.download=o,document.body.appendChild(n),n.click(),n.remove(),setTimeout(()=>URL.revokeObjectURL(t),1e3)}function a(){return(/* @__PURE__ */ new Date()).toISOString().slice(0,10)}export{u as n,a as t};
